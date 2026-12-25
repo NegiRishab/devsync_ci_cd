@@ -23,7 +23,7 @@ spec:
     spec:
       containers:
         - name: {{ $name }}
-          image: "{{ $.Values.image.registry }}/{{ $svc.image }}:{{ $.Values.image.tag }}"
+          image: "{{ $.Values.image.registry }}/{{ $svc.image }}:{{ $svc.tag }}"
           imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
           ports:
             - name: {{ if eq $name "chat" }}websocket{{ else }}http{{ end }}
