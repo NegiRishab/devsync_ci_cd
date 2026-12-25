@@ -1,8 +1,6 @@
 # Development environment overrides.
-# CI will replace the bootstrap tag with the immutable commit-SHA image tag.
-image:
-  tag: bootstrap
-
+# Each CI workflow updates only its own image tag. Backend CI updates both
+# services.backend.tag and migration.tag to the same immutable commit tag.
 services:
   frontend:
     replicaCount: 2
