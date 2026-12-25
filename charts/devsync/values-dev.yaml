@@ -1,0 +1,19 @@
+# Development environment overrides.
+# CI will replace the bootstrap tag with the immutable commit-SHA image tag.
+image:
+  tag: bootstrap
+
+services:
+  frontend:
+    replicaCount: 2
+  backend:
+    replicaCount: 2
+  chat:
+    replicaCount: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  cpuUtilization: 70
+  scaleDownStabilizationSeconds: 300
