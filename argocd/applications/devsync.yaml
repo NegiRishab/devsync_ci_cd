@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: devsync
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/NegiRishab/devsync_ci_cd.git
+    targetRevision: main
+    path: charts/devsync
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: devsync
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
