@@ -1,0 +1,50 @@
+{{- if .Values.migration.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: devsync-db-migration
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: migration
+    app.kubernetes.io/part-of: devsync
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: {{ .Values.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migration.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migration
+        app.kubernetes.io/part-of: devsync
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migration
+          image: "{{ .Values.image.registry }}/{{ .Values.migration.image }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: DB_URL
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/ssl/certs/rds/global-bundle.pem
+          volumeMounts:
+            - name: rds-ca
+              mountPath: /etc/ssl/certs/rds
+              readOnly: true
+          resources:
+            {{- toYaml .Values.migration.resources | nindent 12 }}
+      volumes:
+        - name: rds-ca
+          configMap:
+            name: {{ .Values.existingResources.configMapName }}
+            items:
+              - key: {{ .Values.existingResources.rdsCaKey }}
+                path: global-bundle.pem
+{{- end }}
