@@ -1,5 +1,5 @@
 # Default values for the DevSync application chart.
-# Environment-specific image tags and settings are maintained in values-dev.yaml.
+# CI updates each service's immutable image tag independently.
 
 namespace: devsync
 
@@ -8,13 +8,13 @@ global:
 
 image:
   registry: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com
-  tag: bootstrap
 
 services:
   frontend:
     enabled: true
     replicaCount: 2
     image: devsync-frontend
+    tag: bootstrap
     containerPort: 8080
     servicePort: 8080
     resources:
@@ -41,6 +41,7 @@ services:
     enabled: true
     replicaCount: 2
     image: devsync-backend
+    tag: bootstrap
     containerPort: 5000
     servicePort: 5000
     resources:
@@ -65,6 +66,7 @@ services:
     enabled: true
     replicaCount: 2
     image: devsync-chat
+    tag: bootstrap
     containerPort: 4000
     servicePort: 4000
     resources:
@@ -120,6 +122,7 @@ ingress:
 migration:
   enabled: true
   image: devsync-migration
+  tag: bootstrap
   backoffLimit: 2
   activeDeadlineSeconds: 600
   resources:
