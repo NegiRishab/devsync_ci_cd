@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devsync-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "devsync.labels" . | nindent 4 }}
+data:
+  NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  CHAT_SERVICE_URL: {{ .Values.config.chatServiceUrl | quote }}
+  MAIN_SERVICE_URL: {{ .Values.config.mainServiceUrl | quote }}
