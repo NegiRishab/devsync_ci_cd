@@ -22,7 +22,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: migration
-          image: "{{ .Values.image.registry }}/{{ .Values.migration.image }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.registry }}/{{ .Values.migration.image }}:{{ .Values.migration.tag }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           env:
             - name: NODE_ENV
