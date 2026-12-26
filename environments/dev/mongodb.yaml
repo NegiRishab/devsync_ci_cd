@@ -1,0 +1,24 @@
+replicaCount: 3
+replicaSetName: rs0
+
+image:
+  tag: "7.0.16"
+
+persistence:
+  storageClassName: gp3
+  size: 5Gi
+
+initialization:
+  enabled: true
+  image:
+    tag: "7.0.16"
+  backoffLimit: 10
+  activeDeadlineSeconds: 900
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
