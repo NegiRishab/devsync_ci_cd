@@ -34,6 +34,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingResources.secretName }}
                   key: {{ .Values.existingResources.databaseUrlKey }}
+            - name: DB_LOGGING
+              value: {{ .Values.migration.dbLogging | quote }}
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/ssl/certs/rds/global-bundle.pem
           volumeMounts:
