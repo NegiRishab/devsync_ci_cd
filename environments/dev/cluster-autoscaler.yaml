@@ -1,0 +1,43 @@
+cloudProvider: aws
+awsRegion: ap-southeast-2
+
+autoDiscovery:
+  clusterName: devsync-eks
+  tags:
+    - k8s.io/cluster-autoscaler/enabled
+    - k8s.io/cluster-autoscaler/devsync-eks
+
+image:
+  repository: registry.k8s.io/autoscaling/cluster-autoscaler
+  tag: v1.37.0
+  pullPolicy: IfNotPresent
+
+rbac:
+  create: true
+  clusterScoped: true
+  serviceAccount:
+    create: true
+    name: cluster-autoscaler
+    automountServiceAccountToken: true
+
+replicaCount: 1
+
+extraArgs:
+  balance-similar-node-groups: true
+  expander: least-waste
+  scale-down-unneeded-time: 10m
+  v: 4
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 300Mi
+  limits:
+    cpu: 300m
+    memory: 600Mi
+
+serviceMonitor:
+  enabled: false
+
+prometheusRule:
+  enabled: false
