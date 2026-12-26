@@ -48,7 +48,7 @@ The backend image runs the compiled Node/NestJS application on port 5000. The ch
 - Required connection/authentication settings: `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, and `PUBLIC_FRONTEND_URL` from the existing `devsync-secrets` Secret.
 - Runtime settings: `NODE_ENV=production`, `PORT=5000`, `JWT_EXPIRES_IN_HOURS=24`, and `JWT_REFRESH_EXPIRES_IN_DAYS=7`.
 - Internal service address: `CHAT_SERVICE_URL=http://chat:4000`.
-- Optional integrations: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`. These are read from same-named Secret keys and marked optional, so absent optional integrations do not prevent the backend Pod from starting.
+- Required integration settings: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`. These are required keys in the existing `devsync-secrets` Secret. The backend Pod will not start if any required key is missing. If an integration is not configured, provide the empty value expected by the application rather than omitting the key.
 
 The chart also creates an HPA and a migration Job. The migration image is built from the backend Dockerfile's `migrate` target and published to `devsync-migration`. Argo CD runs it as a PreSync hook before backend synchronization. The migration receives `DB_URL`, `DB_LOGGING=false`, and the RDS CA bundle. The backend and migration containers use the existing `rds-ca-bundle` ConfigMap.
 
@@ -69,8 +69,8 @@ MongoDB and Redis remain separately managed dependencies; this chart does not in
 Before syncing the Applications, confirm that:
 
 - Namespace `devsync` already exists.
-- Secret `devsync-secrets` exists in `devsync` and contains required keys `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `PUBLIC_FRONTEND_URL`, and `MONGO_URI`.
-- Optional integration keys may be added to that Secret when those integrations are configured.
+- Secret `devsync-secrets` exists in `devsync` and contains required keys `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `PUBLIC_FRONTEND_URL`, `MONGO_URI`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`.
+- If an integration is not configured, create its required Secret key with an empty value, as represented in the local `.env.example`; do not omit the key.
 - ConfigMap `rds-ca-bundle` exists and contains key `global-bundle.pem`.
 - AWS Load Balancer Controller is installed and its IngressClass is `alb`.
 - Existing MongoDB and Redis services are healthy and reachable.
