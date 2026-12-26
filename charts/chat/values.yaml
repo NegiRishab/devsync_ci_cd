@@ -12,9 +12,13 @@ service:
   port: 4000
   targetPort: 4000
 
+application:
+  mainServiceUrl: http://backend:5000
+
 existingResources:
   secretName: devsync-secrets
   mongoUriKey: MONGO_URI
+  redisUrlKey: REDIS_URL
   jwtSecretKey: JWT_SECRET
   frontendUrlKey: FRONTEND_URL
 
