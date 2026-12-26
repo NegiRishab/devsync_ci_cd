@@ -1,0 +1,6 @@
+apiVersion: v2
+name: devsync-mongodb
+description: DevSync MongoDB three-member replica set with persistent storage
+type: application
+version: 0.1.0
+appVersion: "7.0.16"
