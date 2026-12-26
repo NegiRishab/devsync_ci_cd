@@ -4,11 +4,11 @@ GitOps configuration for deploying DevSync to the existing Amazon EKS cluster.
 
 ## Repository boundaries
 
-- `eks_project`: AWS infrastructure, EKS cluster, cluster add-ons, and shared data services.
+- `eks_project`: AWS networking, EKS cluster, platform add-ons, and RDS infrastructure.
 - `devsync_ci_cd`: Helm charts, environment configuration, shared ingress, and Argo CD Applications.
 - `DevSyncFrontend`, `TempSyncBackend1`, `ChatService`: application source, Dockerfiles, and CI pipelines.
 
-This repository does not create RDS, MongoDB, Redis, EKS, the AWS Load Balancer Controller, or application secrets.
+This repository deploys MongoDB and Redis inside the existing EKS cluster. It does not create RDS, the EKS cluster, the AWS Load Balancer Controller, or application Secrets.
 
 ## Layout
 
@@ -121,7 +121,7 @@ Inspect the rendered manifests and verify the image tags and Secret/ConfigMap re
 
 ## Bootstrap sequence
 
-1. Validate all three Helm charts and rendered manifests.
+1. Validate all five Helm charts and rendered manifests.
 2. Replace image tag placeholders with published ECR tags.
 3. Confirm the existing namespace, Secrets, RDS CA ConfigMap, and shared data services.
 4. Install Argo CD into the existing EKS cluster.
@@ -157,6 +157,6 @@ MONGO_URI=mongodb://mongodb-0.mongodb-headless.devsync.svc.cluster.local:27017,m
 REDIS_URL=redis://redis.devsync.svc.cluster.local:6379
 ```
 
-The current application configuration has no MongoDB or Redis authentication, so these charts preserve that connection model for the initial deployment. The Services are ClusterIP-only and are not exposed through the public Ingress. Before production use, enable database authentication and restrict network access with Kubernetes NetworkPolicies; that requires provisioning credentials and updating the application Secret accordingly.
+The current application configuration has no MongoDB or Redis authentication, so these charts preserve that connection model for the initial deployment. The Services are ClusterIP-only and are not exposed through the public Ingress. MongoDB replica members are required to schedule on separate worker nodes. Before production use, enable database authentication and restrict network access with Kubernetes NetworkPolicies; that requires provisioning credentials and updating the application Secret accordingly.
 
 PersistentVolumeClaims are retained when the StatefulSets are scaled down or deleted. Deleting a Helm release does not automatically delete the underlying database volumes.
