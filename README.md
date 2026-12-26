@@ -63,7 +63,7 @@ The chat image runs Node on port 4000. The chart supplies:
 - `NODE_ENV=production` and `PORT=4000`.
 - `MAIN_SERVICE_URL=http://backend:5000` for calls to the backend.
 
-MongoDB and Redis remain separately managed dependencies; this chart does not install them.
+MongoDB and Redis are deployed by their own StatefulSet Helm charts and are not installed by the chat chart.
 
 ## Existing cluster dependencies
 
@@ -74,7 +74,7 @@ Before syncing the Applications, confirm that:
 - If an integration is not configured, create its required Secret key with an empty value, as represented in the local `.env.example`; do not omit the key.
 - ConfigMap `rds-ca-bundle` exists and contains key `global-bundle.pem`.
 - AWS Load Balancer Controller is installed and its IngressClass is `alb`.
-- Existing MongoDB and Redis services are healthy and reachable.
+- Redis and MongoDB Helm Applications have synchronized successfully and their StatefulSets are healthy.
 
 No credentials are stored in this repository. Do not copy local development defaults such as `devsync` passwords or `local-dev-only-change-me` into the EKS Secret.
 
@@ -95,7 +95,7 @@ The CI workflows currently publish images. Updating this GitOps repository from 
 
 ## Argo CD structure
 
-The root Application at `argocd/root/devsync-root.yaml` discovers child Applications under `argocd/applications`. Each workload is a separate Argo CD Application and Helm release. Multi-source Applications load environment values from `environments/dev`.
+The root Application at `argocd/root/devsync-root.yaml` discovers child Applications under `argocd/applications`. Each workload is a separate Argo CD Application and Helm release. Multi-source Applications load environment values from `environments/dev`. Redis and MongoDB use sync wave `-2`, before application workloads; the frontend is wave `0`, backend wave `1`, chat wave `2`, and ingress wave `3`.
 
 The sync-wave annotations order creation of child Application resources. They do not guarantee that one application's workloads are healthy before another starts; verify each Application's health in Argo CD.
 
@@ -107,10 +107,14 @@ From the repository root:
 helm lint charts/frontend
 helm lint charts/backend
 helm lint charts/chat
+helm lint charts/redis
+helm lint charts/mongodb
 
 helm template frontend charts/frontend -n devsync -f environments/dev/frontend.yaml
 helm template backend charts/backend -n devsync -f environments/dev/backend.yaml
 helm template chat charts/chat -n devsync -f environments/dev/chat.yaml
+helm template redis charts/redis -n devsync -f environments/dev/redis.yaml
+helm template mongodb charts/mongodb -n devsync -f environments/dev/mongodb.yaml
 ```
 
 Inspect the rendered manifests and verify the image tags and Secret/ConfigMap references before syncing.
@@ -122,6 +126,37 @@ Inspect the rendered manifests and verify the image tags and Secret/ConfigMap re
 3. Confirm the existing namespace, Secrets, RDS CA ConfigMap, and shared data services.
 4. Install Argo CD into the existing EKS cluster.
 5. Apply `argocd/root/devsync-root.yaml`.
-6. Verify each child Application and workload before enabling a production environment.
+6. Verify Redis and MongoDB first, including the MongoDB replica-set status.
+7. Verify each application workload before enabling a production environment.
 
 Applying these files to Git does not install Argo CD or change the running cluster. The initial environment is `dev`; production values and promotion policy should be introduced only after the baseline deployment is verified.
+
+
+## Redis and MongoDB data services
+
+Redis and MongoDB are managed as separate Argo CD Applications in the `devsync` namespace.
+
+### Redis
+
+- One-replica StatefulSet, service name `redis`.
+- Redis 7.4.2 with append-only-file persistence enabled.
+- A 2Gi EBS-backed PVC using the `gp3` StorageClass.
+- Internal connection string: `redis://redis.devsync.svc.cluster.local:6379`.
+
+### MongoDB
+
+- Three-member MongoDB 7.0.16 replica set named `rs0`.
+- StatefulSet pod identities `mongodb-0`, `mongodb-1`, and `mongodb-2`.
+- Headless Service provides stable per-pod DNS identities.
+- Each member receives its own 5Gi EBS-backed PVC using `gp3`.
+- An Argo CD PostSync Job waits for all three members, initiates the replica set idempotently, and verifies one PRIMARY plus two SECONDARY members.
+- Application connection string for the existing `devsync_chat` database:
+
+```env
+MONGO_URI=mongodb://mongodb-0.mongodb-headless.devsync.svc.cluster.local:27017,mongodb-1.mongodb-headless.devsync.svc.cluster.local:27017,mongodb-2.mongodb-headless.devsync.svc.cluster.local:27017/devsync_chat?replicaSet=rs0
+REDIS_URL=redis://redis.devsync.svc.cluster.local:6379
+```
+
+The current application configuration has no MongoDB or Redis authentication, so these charts preserve that connection model for the initial deployment. The Services are ClusterIP-only and are not exposed through the public Ingress. Before production use, enable database authentication and restrict network access with Kubernetes NetworkPolicies; that requires provisioning credentials and updating the application Secret accordingly.
+
+PersistentVolumeClaims are retained when the StatefulSets are scaled down or deleted. Deleting a Helm release does not automatically delete the underlying database volumes.
