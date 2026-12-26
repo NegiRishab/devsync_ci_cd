@@ -42,16 +42,23 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingResources.secretName }}
                   key: {{ .Values.existingResources.mongoUriKey }}
-            - name: JWT_SECRET
+            - name: REDIS_URL
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.existingResources.secretName }}
-                  key: {{ .Values.existingResources.jwtSecretKey }}
+                  key: {{ .Values.existingResources.redisUrlKey }}
+            - name: MAIN_SERVICE_URL
+              value: {{ .Values.application.mainServiceUrl | quote }}
             - name: FRONTEND_URL
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.existingResources.secretName }}
                   key: {{ .Values.existingResources.frontendUrlKey }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.jwtSecretKey }}
           readinessProbe:
             tcpSocket:
               port: websocket
