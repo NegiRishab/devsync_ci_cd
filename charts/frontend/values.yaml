@@ -6,6 +6,8 @@ image:
   tag: bootstrap
   digest: ""
   pullPolicy: IfNotPresent
+  # VITE_API_URL and VITE_CHAT_URL are baked into the static assets at image
+  # build time; they are not runtime environment variables for this container.
 
 service:
   type: ClusterIP
