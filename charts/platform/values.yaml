@@ -1,0 +1,13 @@
+namespace:
+  name: devsync
+  labels:
+    app.kubernetes.io/part-of: devsync
+
+storageClass:
+  name: gp3
+  provisioner: ebs.csi.aws.com
+  volumeBindingMode: WaitForFirstConsumer
+  allowVolumeExpansion: true
+  parameters:
+    type: gp3
+    encrypted: "true"
