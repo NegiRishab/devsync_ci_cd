@@ -35,7 +35,7 @@ existingResources:
   jwtSecretKey: JWT_SECRET
   frontendUrlKey: FRONTEND_URL
   publicFrontendUrlKey: PUBLIC_FRONTEND_URL
-  optionalBackendKeys:
+  requiredBackendKeys:
     - env: CLOUDINARY_CLOUD_NAME
       key: CLOUDINARY_CLOUD_NAME
     - env: CLOUDINARY_API_KEY
