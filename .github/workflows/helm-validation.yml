@@ -1,0 +1,56 @@
+name: Helm Chart Validation
+
+on:
+  pull_request:
+    paths:
+      - "charts/**"
+      - "environments/**"
+      - "argocd/**"
+      - ".github/workflows/helm-validation.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "charts/**"
+      - "environments/**"
+      - "argocd/**"
+      - ".github/workflows/helm-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Lint and render Helm charts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Lint charts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for chart in frontend backend chat redis mongodb; do
+            echo "Linting charts/$chart"
+            helm lint "charts/$chart" \
+              --values "environments/dev/$chart.yaml"
+          done
+
+      - name: Render charts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for chart in frontend backend chat redis mongodb; do
+            echo "Rendering charts/$chart"
+            helm template "devsync-$chart" "charts/$chart" \
+              --namespace devsync \
+              --values "environments/dev/$chart.yaml" \
+              > "/tmp/$chart-rendered.yaml"
+            test -s "/tmp/$chart-rendered.yaml"
+          done
