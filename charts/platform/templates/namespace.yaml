@@ -2,5 +2,7 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Values.namespace.name }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
   labels:
     {{- toYaml .Values.namespace.labels | nindent 4 }}
