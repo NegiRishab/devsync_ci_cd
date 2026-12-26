@@ -45,10 +45,11 @@ For that reason, the Helm releases preserve the Kubernetes Service DNS names `fr
 
 The backend image runs the compiled Node/NestJS application on port 5000. The chart supplies:
 
-- Required connection/authentication settings: `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, and `PUBLIC_FRONTEND_URL` from the existing `devsync-secrets` Secret.
+- Required Secret-backed settings from the existing `devsync-secrets` Secret: `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `PUBLIC_FRONTEND_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`. All are required keys; the backend Pod will not start if any key is missing. If an integration is not configured, provide the empty value expected by the application rather than omitting the key.
 - Runtime settings: `NODE_ENV=production`, `PORT=5000`, `JWT_EXPIRES_IN_HOURS=24`, and `JWT_REFRESH_EXPIRES_IN_DAYS=7`.
 - Internal service address: `CHAT_SERVICE_URL=http://chat:4000`.
-- Required integration settings: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`. These are required keys in the existing `devsync-secrets` Secret. The backend Pod will not start if any required key is missing. If an integration is not configured, provide the empty value expected by the application rather than omitting the key.
+
+All Secret key names are configured together under `existingResources` in the backend chart values. There is no separate optional or integration-key list.
 
 The chart also creates an HPA and a migration Job. The migration image is built from the backend Dockerfile's `migrate` target and published to `devsync-migration`. Argo CD runs it as a PreSync hook before backend synchronization. The migration receives `DB_URL`, `DB_LOGGING=false`, and the RDS CA bundle. The backend and migration containers use the existing `rds-ca-bundle` ConfigMap.
 
