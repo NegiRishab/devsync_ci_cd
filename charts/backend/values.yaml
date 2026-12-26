@@ -35,17 +35,11 @@ existingResources:
   jwtSecretKey: JWT_SECRET
   frontendUrlKey: FRONTEND_URL
   publicFrontendUrlKey: PUBLIC_FRONTEND_URL
-  requiredBackendKeys:
-    - env: CLOUDINARY_CLOUD_NAME
-      key: CLOUDINARY_CLOUD_NAME
-    - env: CLOUDINARY_API_KEY
-      key: CLOUDINARY_API_KEY
-    - env: CLOUDINARY_API_SECRET
-      key: CLOUDINARY_API_SECRET
-    - env: ELASTIC_EMAIL_API_KEY
-      key: ELASTIC_EMAIL_API_KEY
-    - env: ELASTIC_EMAIL_FROM
-      key: ELASTIC_EMAIL_FROM
+  cloudinaryCloudNameKey: CLOUDINARY_CLOUD_NAME
+  cloudinaryApiKeyKey: CLOUDINARY_API_KEY
+  cloudinaryApiSecretKey: CLOUDINARY_API_SECRET
+  elasticEmailApiKeyKey: ELASTIC_EMAIL_API_KEY
+  elasticEmailFromKey: ELASTIC_EMAIL_FROM
   rdsCaConfigMap: rds-ca-bundle
   rdsCaKey: global-bundle.pem
 
