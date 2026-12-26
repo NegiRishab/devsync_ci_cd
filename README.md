@@ -70,12 +70,24 @@ The chat image runs Node on port 4000. The chart supplies:
 
 MongoDB and Redis are deployed by their own StatefulSet Helm charts and are not installed by the chat chart.
 
+## Platform prerequisites
+
+The `charts/platform` Helm chart is deployed by the `devsync-platform` Argo CD Application. It creates:
+
+- Namespace `devsync`.
+- StorageClass `gp3`, using the EBS CSI provisioner `ebs.csi.aws.com`, encrypted gp3 volumes, and `WaitForFirstConsumer` binding.
+
+The EBS CSI Driver itself is an EKS add-on provisioned by Terraform; the StorageClass is the Kubernetes resource that tells it how to dynamically provision volumes.
+
+Cluster Autoscaler is installed from the official Kubernetes autoscaler Helm repository into `kube-system`. Its chart is pinned to `9.60.1` and its image to `v1.37.0`, matching this EKS cluster's Kubernetes minor version. It uses the existing Pod Identity association and discovers the worker Auto Scaling Group through the tags Terraform applies. The service account name must remain `cluster-autoscaler` to match that association. Prometheus integration is disabled; AWS CloudWatch remains the project's monitoring solution.
+
 ## Existing cluster dependencies
 
-Before syncing the Applications, confirm that:
+Before syncing application workloads:
 
-- Namespace `devsync` already exists.
-- Secret `devsync-secrets` exists in `devsync` and contains required keys `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `PUBLIC_FRONTEND_URL`, `MONGO_URI`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`.
+- Sync the `devsync-platform` Application first. It creates Namespace `devsync` and StorageClass `gp3`.
+- Run the local bootstrap script to create Secret `devsync-secrets` and ConfigMap `rds-ca-bundle`.
+- Secret `devsync-secrets` must contain required keys `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `PUBLIC_FRONTEND_URL`, `MONGO_URI`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`.
 - If an integration is not configured, create its required Secret key with an empty value, as represented in the local `.env.example`; do not omit the key.
 - ConfigMap `rds-ca-bundle` exists and contains key `global-bundle.pem`.
 - The EBS CSI Driver add-on is installed by Terraform.
@@ -104,9 +116,7 @@ The CI workflows currently publish images. Updating this GitOps repository from 
 
 The root Application at `argocd/root/devsync-root.yaml` discovers child Applications under `argocd/applications`. Each workload is a separate Argo CD Application and Helm release. Multi-source Applications load environment values from `environments/dev`. The platform prerequisites use wave `-4`, Cluster Autoscaler uses wave `-3`, Redis and MongoDB use wave `-2`, the frontend is wave `0`, backend wave `1`, chat wave `2`, and ingress wave `3`.
 
-The sync-wave annotations order creation of child Application resources. They do not guarantee that one application's workloads are healthy before another starts; wait for the platform Application to become Healthy before running the bootstrap script and syncing data workloads.
-
-The sync-wave annotations order creation of child Application resources. They do not guarantee that one application's workloads are healthy before another starts; verify each Application's health in Argo CD.
+The sync-wave annotations order creation of child Application resources. They do not guarantee that one application's workloads are healthy before another starts. Wait for the platform Application to become Healthy before running the bootstrap script, and verify each Application's health in Argo CD.
 
 ## Validate locally
 
@@ -146,7 +156,7 @@ Inspect the rendered manifests and verify the image tags and Secret/ConfigMap re
 7. Verify Cluster Autoscaler in `kube-system`, then verify Redis and MongoDB, including the MongoDB replica-set status.
 8. Replace the application image `bootstrap` placeholders with published immutable ECR tags or digests, then verify each application workload.
 
-The `.env` file and PEM certificate are excluded by `.gitignore`; never commit them. Do not create a ConfigMap from the entire `.env` file because it contains credentials. The RDS CA ConfigMap is created from the separate PEM bundle.
+The `.env` file and PEM certificate are excluded by `.gitignore`; never commit them. Do not create a ConfigMap from the entire `.env` file because it contains credentials. The RDS CA ConfigMap is created from the separate PEM bundle. The script imports the full local `.env` into the Kubernetes Secret, so make sure its database URLs and credentials are the EKS values before running it.
 
 Applying these files to Git does not install Argo CD or change the running cluster. The initial environment is `dev`; production values and promotion policy should be introduced only after the baseline deployment is verified.
 
