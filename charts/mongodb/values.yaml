@@ -1,0 +1,50 @@
+nameOverride: mongodb
+
+image:
+  repository: mongo
+  tag: "7.0.16"
+  pullPolicy: IfNotPresent
+
+replicaCount: 3
+replicaSetName: rs0
+
+service:
+  port: 27017
+
+persistence:
+  storageClassName: gp3
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
+
+initialization:
+  enabled: true
+  image:
+    repository: mongo
+    tag: "7.0.16"
+    pullPolicy: IfNotPresent
+  backoffLimit: 10
+  activeDeadlineSeconds: 900
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+podSecurityContext:
+  fsGroup: 999
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  runAsGroup: 999
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
