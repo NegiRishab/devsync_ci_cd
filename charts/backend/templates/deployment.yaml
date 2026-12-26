@@ -66,15 +66,33 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingResources.secretName }}
                   key: {{ .Values.existingResources.publicFrontendUrlKey }}
-            - name: CHAT_SERVICE_URL
-              value: {{ .Values.application.chatServiceUrl | quote }}
-            {{- range .Values.existingResources.requiredBackendKeys }}
-            - name: {{ .env }}
+            - name: CLOUDINARY_CLOUD_NAME
               valueFrom:
                 secretKeyRef:
-                  name: {{ $.Values.existingResources.secretName }}
-                  key: {{ .key }}
-            {{- end }}
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.cloudinaryCloudNameKey }}
+            - name: CLOUDINARY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.cloudinaryApiKeyKey }}
+            - name: CLOUDINARY_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.cloudinaryApiSecretKey }}
+            - name: ELASTIC_EMAIL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.elasticEmailApiKeyKey }}
+            - name: ELASTIC_EMAIL_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.elasticEmailFromKey }}
+            - name: CHAT_SERVICE_URL
+              value: {{ .Values.application.chatServiceUrl | quote }}
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/ssl/certs/rds/global-bundle.pem
           volumeMounts:
