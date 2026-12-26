@@ -1,7 +1,7 @@
 replicaCount: 2
 
 image:
-  tag: bootstrap
+  tag: sha-d7c7ef6bac2e7b6931c6ed2d80aec46e1e534944-51907888201-1
   digest: ""
 
 autoscaling:
