@@ -52,6 +52,10 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingResources.secretName }}
                   key: {{ .Values.existingResources.jwtSecretKey }}
+            - name: JWT_EXPIRES_IN_HOURS
+              value: {{ .Values.application.jwtExpiresInHours | quote }}
+            - name: JWT_REFRESH_EXPIRES_IN_DAYS
+              value: {{ .Values.application.jwtRefreshExpiresInDays | quote }}
             - name: FRONTEND_URL
               valueFrom:
                 secretKeyRef:
@@ -62,6 +66,16 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingResources.secretName }}
                   key: {{ .Values.existingResources.publicFrontendUrlKey }}
+            - name: CHAT_SERVICE_URL
+              value: {{ .Values.application.chatServiceUrl | quote }}
+            {{- range .Values.existingResources.optionalBackendKeys }}
+            - name: {{ .env }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.existingResources.secretName }}
+                  key: {{ .key }}
+                  optional: true
+            {{- end }}
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/ssl/certs/rds/global-bundle.pem
           volumeMounts:
