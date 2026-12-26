@@ -6,6 +6,7 @@ on:
       - "charts/**"
       - "environments/**"
       - "argocd/**"
+      - "scripts/**"
       - ".github/workflows/helm-validation.yml"
   push:
     branches:
@@ -32,6 +33,11 @@ jobs:
         with:
           version: v3.17.3
 
+      - name: Add upstream Cluster Autoscaler chart repository
+        run: |
+          helm repo add autoscaler https://kubernetes.github.io/autoscaler
+          helm repo update
+
       - name: Lint charts
         shell: bash
         run: |
@@ -41,6 +47,10 @@ jobs:
             helm lint "charts/$chart" \
               --values "environments/dev/$chart.yaml"
           done
+          helm lint charts/platform
+          helm lint autoscaler/cluster-autoscaler \
+            --version 9.60.1 \
+            --values environments/dev/cluster-autoscaler.yaml
 
       - name: Render charts
         shell: bash
@@ -54,3 +64,12 @@ jobs:
               > "/tmp/$chart-rendered.yaml"
             test -s "/tmp/$chart-rendered.yaml"
           done
+          helm template devsync-platform charts/platform \
+            --namespace argocd > /tmp/platform-rendered.yaml
+          helm template cluster-autoscaler autoscaler/cluster-autoscaler \
+            --version 9.60.1 \
+            --namespace kube-system \
+            --values environments/dev/cluster-autoscaler.yaml \
+            > /tmp/cluster-autoscaler-rendered.yaml
+          test -s /tmp/platform-rendered.yaml
+          test -s /tmp/cluster-autoscaler-rendered.yaml
