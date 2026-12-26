@@ -68,13 +68,12 @@ spec:
                   key: {{ .Values.existingResources.publicFrontendUrlKey }}
             - name: CHAT_SERVICE_URL
               value: {{ .Values.application.chatServiceUrl | quote }}
-            {{- range .Values.existingResources.optionalBackendKeys }}
+            {{- range .Values.existingResources.requiredBackendKeys }}
             - name: {{ .env }}
               valueFrom:
                 secretKeyRef:
                   name: {{ $.Values.existingResources.secretName }}
                   key: {{ .key }}
-                  optional: true
             {{- end }}
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/ssl/certs/rds/global-bundle.pem
