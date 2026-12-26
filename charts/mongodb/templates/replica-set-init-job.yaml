@@ -1,0 +1,83 @@
+{{- if .Values.initialization.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.nameOverride }}-replica-set-init
+  labels:
+    app.kubernetes.io/name: devsync-mongodb
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: {{ .Values.initialization.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.initialization.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: devsync-mongodb-init
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: initialize-replica-set
+          image: "{{ .Values.initialization.image.repository }}:{{ .Values.initialization.image.tag }}"
+          imagePullPolicy: {{ .Values.initialization.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              members="mongodb-0.mongodb-headless mongodb-1.mongodb-headless mongodb-2.mongodb-headless"
+              for host in $members; do
+                ready=false
+                for attempt in $(seq 1 90); do
+                  if mongosh --quiet --host "$host" --eval 'db.adminCommand({ ping: 1 }).ok' >/dev/null 2>&1; then
+                    ready=true
+                    break
+                  fi
+                  sleep 5
+                done
+                if [ "$ready" != true ]; then
+                  echo "MongoDB member $host did not become reachable"
+                  exit 1
+                fi
+              done
+
+              mongosh --quiet --host mongodb-0.mongodb-headless --eval '
+                try {
+                  rs.status();
+                  print("Replica set is already initialized");
+                } catch (error) {
+                  if (error.code === 94 || error.codeName === "NotYetInitialized") {
+                    rs.initiate({
+                      _id: "{{ .Values.replicaSetName }}",
+                      members: [
+                        { _id: 0, host: "mongodb-0.mongodb-headless.{{ .Release.Namespace }}.svc.cluster.local:27017" },
+                        { _id: 1, host: "mongodb-1.mongodb-headless.{{ .Release.Namespace }}.svc.cluster.local:27017" },
+                        { _id: 2, host: "mongodb-2.mongodb-headless.{{ .Release.Namespace }}.svc.cluster.local:27017" }
+                      ]
+                    });
+                  } else {
+                    throw error;
+                  }
+                }
+              '
+
+              for attempt in $(seq 1 90); do
+                if mongosh --quiet --host mongodb-0.mongodb-headless --eval '
+                  const status = rs.status();
+                  status.ok === 1 &&
+                  status.members.length === 3 &&
+                  status.members.some(member => member.stateStr === "PRIMARY") &&
+                  status.members.filter(member => member.stateStr === "SECONDARY").length === 2
+                ' | grep -q true; then
+                  echo "MongoDB replica set has one PRIMARY and two SECONDARY members"
+                  exit 0
+                fi
+                sleep 5
+              done
+
+              echo "MongoDB replica set did not reach PRIMARY/SECONDARY/SECONDARY state"
+              exit 1
+{{- end }}
