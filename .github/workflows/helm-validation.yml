@@ -15,6 +15,7 @@ on:
       - "charts/**"
       - "environments/**"
       - "argocd/**"
+      - "scripts/**"
       - ".github/workflows/helm-validation.yml"
 
 permissions:
