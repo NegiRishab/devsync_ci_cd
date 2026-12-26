@@ -151,12 +151,12 @@ Inspect the rendered manifests and verify the image tags and Secret/ConfigMap re
 2. Install Argo CD and connect the GitOps repository.
 3. Apply `argocd/root/devsync-root.yaml`.
 4. Wait until the `devsync-platform` Application is Healthy; it creates Namespace `devsync` and StorageClass `gp3`.
-5. From the repository root, run `bash scripts/bootstrap-k8s-resources.sh /path/to/global-bundle.pem`. The script reads the local, untracked `.env`, validates required keys, and applies `devsync-secrets` plus `rds-ca-bundle`. It does not print Secret values.
+5. From the repository root, run `bash scripts/bootstrap-k8s-resources.sh /path/to/global-bundle.pem`. The script reads the local, untracked `.env`, validates required application keys, and applies only those keys to `devsync-secrets` plus the separate PEM file to `rds-ca-bundle`. It excludes unrelated local container credentials and does not print Secret values.
 6. Before running the script, update `DB_URL`, `REDIS_URL`, and `MONGO_URI` in `.env` for the EKS environment; do not reuse Docker Compose hostnames or local database credentials.
 7. Verify Cluster Autoscaler in `kube-system`, then verify Redis and MongoDB, including the MongoDB replica-set status.
 8. Replace the application image `bootstrap` placeholders with published immutable ECR tags or digests, then verify each application workload.
 
-The `.env` file and PEM certificate are excluded by `.gitignore`; never commit them. Do not create a ConfigMap from the entire `.env` file because it contains credentials. The RDS CA ConfigMap is created from the separate PEM bundle. The script imports the full local `.env` into the Kubernetes Secret, so make sure its database URLs and credentials are the EKS values before running it.
+The `.env` file and PEM certificate are excluded by `.gitignore`; never commit them. Do not create a ConfigMap from the entire `.env` file because it contains credentials. The RDS CA ConfigMap is created from the separate PEM bundle. The script copies only the application keys consumed by the charts, so local `POSTGRES_*` container credentials are not added to the Kubernetes Secret. Make sure `DB_URL` and `MONGO_URI` use EKS endpoints before running it.
 
 Applying these files to Git does not install Argo CD or change the running cluster. The initial environment is `dev`; production values and promotion policy should be introduced only after the baseline deployment is verified.
 
