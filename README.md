@@ -16,24 +16,15 @@ This repository does not create RDS, MongoDB, Redis, EKS, the AWS Load Balancer 
 .
 ├── argocd/
 │   ├── applications/
-│   │   ├── devsync-frontend.yaml
-│   │   ├── devsync-backend.yaml
-│   │   ├── devsync-chat.yaml
-│   │   └── devsync-ingress.yaml
 │   └── root/
-│       └── devsync-root.yaml
 ├── charts/
 │   ├── frontend/
 │   ├── backend/
 │   └── chat/
 ├── environments/
 │   └── dev/
-│       ├── frontend.yaml
-│       ├── backend.yaml
-│       └── chat.yaml
 └── platform/
     └── ingress/
-        └── ingress.yaml
 ```
 
 ## Workload design
@@ -46,31 +37,45 @@ The React frontend is served by `nginxinc/nginx-unprivileged` on port 8080. Its 
 - `/chat/` is proxied to `http://chat:4000/`.
 - `/healthz` returns HTTP 200.
 
-For that reason, the Helm releases preserve the Kubernetes Service DNS names `frontend`, `backend`, and `chat`. The frontend chart creates its Deployment and ClusterIP Service; the ALB Ingress is managed separately.
+The Compose variables `VITE_API_URL` and `VITE_CHAT_URL` are build arguments consumed by Vite while building the static frontend. They are not runtime container environment variables, so the frontend Deployment does not inject them. The image build defaults are `/api` and `/chat`; changing them requires rebuilding the frontend image. The Helm chart creates the Deployment and ClusterIP Service, while the ALB Ingress is managed separately.
+
+For that reason, the Helm releases preserve the Kubernetes Service DNS names `frontend`, `backend`, and `chat`.
 
 ### Backend
 
-The backend image runs the compiled Node/NestJS application on port 5000. The backend chart creates its Deployment, ClusterIP Service, HPA, and a migration Job.
+The backend image runs the compiled Node/NestJS application on port 5000. The chart supplies:
 
-The migration image is built from the backend Dockerfile's `migrate` target and published to `devsync-migration`. Argo CD runs it as a PreSync hook when the backend Application is synchronized. The backend and migration containers use the existing `devsync-secrets` keys `DB_URL` and `REDIS_URL` (the migration only needs `DB_URL`), plus the RDS CA bundle from ConfigMap `rds-ca-bundle`. The backend also receives `JWT_SECRET`, `FRONTEND_URL`, and `PUBLIC_FRONTEND_URL`.
+- Required connection/authentication settings: `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, and `PUBLIC_FRONTEND_URL` from the existing `devsync-secrets` Secret.
+- Runtime settings: `NODE_ENV=production`, `PORT=5000`, `JWT_EXPIRES_IN_HOURS=24`, and `JWT_REFRESH_EXPIRES_IN_DAYS=7`.
+- Internal service address: `CHAT_SERVICE_URL=http://chat:4000`.
+- Optional integrations: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`. These are read from same-named Secret keys and marked optional, so absent optional integrations do not prevent the backend Pod from starting.
+
+The chart also creates an HPA and a migration Job. The migration image is built from the backend Dockerfile's `migrate` target and published to `devsync-migration`. Argo CD runs it as a PreSync hook before backend synchronization. The migration receives `DB_URL`, `DB_LOGGING=false`, and the RDS CA bundle. The backend and migration containers use the existing `rds-ca-bundle` ConfigMap.
 
 Migrations must be retry-safe and backward-compatible with the currently running application version. A PreSync migration failure blocks the backend sync.
 
 ### Chat
 
-The chat image runs Node on port 4000. It consumes `MONGO_URI`, `JWT_SECRET`, and `FRONTEND_URL` from the existing `devsync-secrets` Secret. MongoDB and Redis remain separately managed dependencies; this chart does not install them.
+The chat image runs Node on port 4000. The chart supplies:
+
+- `MONGO_URI`, `REDIS_URL`, `JWT_SECRET`, and `FRONTEND_URL` from the existing `devsync-secrets` Secret.
+- `NODE_ENV=production` and `PORT=4000`.
+- `MAIN_SERVICE_URL=http://backend:5000` for calls to the backend.
+
+MongoDB and Redis remain separately managed dependencies; this chart does not install them.
 
 ## Existing cluster dependencies
 
 Before syncing the Applications, confirm that:
 
 - Namespace `devsync` already exists.
-- Secret `devsync-secrets` exists in `devsync` and contains the keys required by the backend and chat charts.
+- Secret `devsync-secrets` exists in `devsync` and contains required keys `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `PUBLIC_FRONTEND_URL`, and `MONGO_URI`.
+- Optional integration keys may be added to that Secret when those integrations are configured.
 - ConfigMap `rds-ca-bundle` exists and contains key `global-bundle.pem`.
 - AWS Load Balancer Controller is installed and its IngressClass is `alb`.
 - Existing MongoDB and Redis services are healthy and reachable.
 
-No credentials are stored in this repository.
+No credentials are stored in this repository. Do not copy local development defaults such as `devsync` passwords or `local-dev-only-change-me` into the EKS Secret.
 
 ## Image promotion
 
