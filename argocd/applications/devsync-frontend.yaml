@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: devsync-frontend
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/NegiRishab/devsync_ci_cd.git
+      targetRevision: main
+      path: charts/frontend
+      helm:
+        releaseName: devsync-frontend
+        valueFiles:
+          - $values/environments/dev/frontend.yaml
+    - repoURL: https://github.com/NegiRishab/devsync_ci_cd.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: devsync
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true

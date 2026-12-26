@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "devsync-backend.fullname" . }}
+  labels:
+    {{- include "devsync-backend.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: devsync-backend
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: devsync-backend
+        app.kubernetes.io/instance: {{ .Release.Name }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: {{ include "devsync-backend.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 5000
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "5000"
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.databaseUrlKey }}
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.redisUrlKey }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.jwtSecretKey }}
+            - name: FRONTEND_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.frontendUrlKey }}
+            - name: PUBLIC_FRONTEND_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingResources.secretName }}
+                  key: {{ .Values.existingResources.publicFrontendUrlKey }}
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/ssl/certs/rds/global-bundle.pem
+          volumeMounts:
+            - name: rds-ca
+              mountPath: /etc/ssl/certs/rds
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 45
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: rds-ca
+          configMap:
+            name: {{ .Values.existingResources.rdsCaConfigMap }}
+            items:
+              - key: {{ .Values.existingResources.rdsCaKey }}
+                path: global-bundle.pem
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

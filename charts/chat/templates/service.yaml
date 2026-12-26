@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "devsync-chat.fullname" . }}
+  labels:
+    {{- include "devsync-chat.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app.kubernetes.io/name: devsync-chat
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: websocket
+      port: {{ .Values.service.port }}
+      targetPort: websocket
+      protocol: TCP

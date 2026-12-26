@@ -1,0 +1,53 @@
+nameOverride: backend
+replicaCount: 2
+
+image:
+  repository: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com/devsync-backend
+  tag: bootstrap
+  digest: ""
+  pullPolicy: IfNotPresent
+
+migration:
+  enabled: true
+  image:
+    repository: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com/devsync-migration
+    tag: bootstrap
+    digest: ""
+    pullPolicy: IfNotPresent
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+
+service:
+  type: ClusterIP
+  port: 5000
+  targetPort: 5000
+
+existingResources:
+  secretName: devsync-secrets
+  databaseUrlKey: DB_URL
+  redisUrlKey: REDIS_URL
+  jwtSecretKey: JWT_SECRET
+  frontendUrlKey: FRONTEND_URL
+  publicFrontendUrlKey: PUBLIC_FRONTEND_URL
+  rdsCaConfigMap: rds-ca-bundle
+  rdsCaKey: global-bundle.pem
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 750m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+  scaleDownStabilizationSeconds: 60
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

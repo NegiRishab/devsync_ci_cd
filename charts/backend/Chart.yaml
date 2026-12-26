@@ -1,0 +1,6 @@
+apiVersion: v2
+name: devsync-backend
+description: DevSync backend API and its database migration hook
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

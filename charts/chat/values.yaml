@@ -1,0 +1,39 @@
+nameOverride: chat
+replicaCount: 2
+
+image:
+  repository: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com/devsync-chat
+  tag: bootstrap
+  digest: ""
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 4000
+  targetPort: 4000
+
+existingResources:
+  secretName: devsync-secrets
+  mongoUriKey: MONGO_URI
+  jwtSecretKey: JWT_SECRET
+  frontendUrlKey: FRONTEND_URL
+
+resources:
+  requests:
+    cpu: 150m
+    memory: 192Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+  scaleDownStabilizationSeconds: 60
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

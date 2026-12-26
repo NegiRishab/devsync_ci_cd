@@ -1,6 +1,0 @@
-apiVersion: v2
-name: devsync
-description: Helm chart for the DevSync frontend, backend, and chat services
-type: application
-version: 0.1.0
-appVersion: "1.0.0"

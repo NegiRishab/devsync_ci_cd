@@ -1,80 +1,121 @@
 # DevSync GitOps
 
-This repository contains the Helm chart and Argo CD configuration used to deploy DevSync to the existing Amazon EKS cluster.
+GitOps configuration for deploying DevSync to the existing Amazon EKS cluster.
 
-## Repository responsibilities
+## Repository boundaries
 
-- `eks_project`: Terraform infrastructure and existing cluster-level Kubernetes components.
-- `devsync_ci_cd`: Helm chart, environment values, and Argo CD application definitions.
-- `devsync-frontend`, `devsync-backend`, and `devsync-chat`: application source code and CI workflows.
+- `eks_project`: AWS infrastructure, EKS cluster, cluster add-ons, and shared data services.
+- `devsync_ci_cd`: Helm charts, environment configuration, shared ingress, and Argo CD Applications.
+- `DevSyncFrontend`, `TempSyncBackend1`, `ChatService`: application source, Dockerfiles, and CI pipelines.
+
+This repository does not create RDS, MongoDB, Redis, EKS, the AWS Load Balancer Controller, or application secrets.
 
 ## Layout
 
 ```text
 .
 ├── argocd/
-│   └── applications/
-│       └── devsync.yaml
+│   ├── applications/
+│   │   ├── devsync-frontend.yaml
+│   │   ├── devsync-backend.yaml
+│   │   ├── devsync-chat.yaml
+│   │   └── devsync-ingress.yaml
+│   └── root/
+│       └── devsync-root.yaml
 ├── charts/
-│   └── devsync/
-│       ├── Chart.yaml
-│       ├── values.yaml
-│       ├── values-dev.yaml
-│       └── templates/
-│           ├── _helpers.tpl
-│           ├── configmap.yaml
-│           ├── deployments.yaml
-│           ├── services.yaml
-│           ├── hpa.yaml
-│           ├── ingress.yaml
-│           └── migration-job.yaml
-└── README.md
+│   ├── frontend/
+│   ├── backend/
+│   └── chat/
+├── environments/
+│   └── dev/
+│       ├── frontend.yaml
+│       ├── backend.yaml
+│       └── chat.yaml
+└── platform/
+    └── ingress/
+        └── ingress.yaml
 ```
 
-## Resources managed by the chart
+## Workload design
 
-- Frontend, backend, and chat Deployments and ClusterIP Services
-- Application ConfigMap
-- AWS Load Balancer Controller Ingress
-- CPU-based Horizontal Pod Autoscalers
-- Database migration Job as an Argo CD PreSync hook
+### Frontend
 
-The chart expects the existing `devsync-secrets` Secret and `rds-ca-bundle` ConfigMap in the `devsync` namespace. It does not create or store credentials. Database infrastructure and data services remain outside this application chart.
+The React frontend is served by `nginxinc/nginx-unprivileged` on port 8080. Its Nginx configuration is baked into the image:
 
-## ECR images
+- `/api/` is proxied to `http://backend:5000/`.
+- `/chat/` is proxied to `http://chat:4000/`.
+- `/healthz` returns HTTP 200.
 
-Images are pulled from the ECR registry in `ap-southeast-2`:
+For that reason, the Helm releases preserve the Kubernetes Service DNS names `frontend`, `backend`, and `chat`. The frontend chart creates its Deployment and ClusterIP Service; the ALB Ingress is managed separately.
 
-- `devsync-frontend`
-- `devsync-backend`
-- `devsync-chat`
-- `devsync-migration`
+### Backend
 
-Each application has its own immutable image tag in `charts/devsync/values-dev.yaml`. The frontend and chat CI workflows update their respective tags. The backend CI workflow builds both the backend and migration images and updates both tags to the same commit-SHA value.
+The backend image runs the compiled Node/NestJS application on port 5000. The backend chart creates its Deployment, ClusterIP Service, HPA, and a migration Job.
 
-The initial `bootstrap` tags are placeholders. Do not sync this Application until CI has published the required images and the values file contains real image tags.
+The migration image is built from the backend Dockerfile's `migrate` target and published to `devsync-migration`. Argo CD runs it as a PreSync hook when the backend Application is synchronized. The backend and migration containers use the existing `devsync-secrets` keys `DB_URL` and `REDIS_URL` (the migration only needs `DB_URL`), plus the RDS CA bundle from ConfigMap `rds-ca-bundle`. The backend also receives `JWT_SECRET`, `FRONTEND_URL`, and `PUBLIC_FRONTEND_URL`.
 
-## Migration behavior
+Migrations must be retry-safe and backward-compatible with the currently running application version. A PreSync migration failure blocks the backend sync.
 
-Argo CD runs the migration Job in the PreSync phase before applying the application workload changes. A failed migration blocks the sync. The Job uses the existing `DB_URL` Secret key and RDS CA bundle. Migration scripts must be retry-safe and backward-compatible with the currently running application version, especially when introducing canary or blue-green releases.
+### Chat
 
-## Initial validation
+The chat image runs Node on port 4000. It consumes `MONGO_URI`, `JWT_SECRET`, and `FRONTEND_URL` from the existing `devsync-secrets` Secret. MongoDB and Redis remain separately managed dependencies; this chart does not install them.
+
+## Existing cluster dependencies
+
+Before syncing the Applications, confirm that:
+
+- Namespace `devsync` already exists.
+- Secret `devsync-secrets` exists in `devsync` and contains the keys required by the backend and chat charts.
+- ConfigMap `rds-ca-bundle` exists and contains key `global-bundle.pem`.
+- AWS Load Balancer Controller is installed and its IngressClass is `alb`.
+- Existing MongoDB and Redis services are healthy and reachable.
+
+No credentials are stored in this repository.
+
+## Image promotion
+
+All images use the ECR registry `307305050219.dkr.ecr.ap-southeast-2.amazonaws.com`.
+
+| Workload | ECR repository |
+|---|---|
+| Frontend | `devsync-frontend` |
+| Backend | `devsync-backend` |
+| Chat | `devsync-chat` |
+| Migration | `devsync-migration` |
+
+The environment values support immutable CI-generated tags and image digests. The current `bootstrap` values are placeholders, not verified ECR image references. Replace them with published image tags (or digests) before enabling synchronization. Never use `latest`.
+
+The CI workflows currently publish images. Updating this GitOps repository from CI is a separate integration step and requires a narrowly scoped GitHub credential or GitHub App installation. Do not add long-lived AWS access keys; ECR authentication remains OIDC-based in the application repositories.
+
+## Argo CD structure
+
+The root Application at `argocd/root/devsync-root.yaml` discovers child Applications under `argocd/applications`. Each workload is a separate Argo CD Application and Helm release. Multi-source Applications load environment values from `environments/dev`.
+
+The sync-wave annotations order creation of child Application resources. They do not guarantee that one application's workloads are healthy before another starts; verify each Application's health in Argo CD.
+
+## Validate locally
 
 From the repository root:
 
 ```bash
-helm lint charts/devsync -f charts/devsync/values-dev.yaml
-helm template devsync charts/devsync -n devsync -f charts/devsync/values-dev.yaml
+helm lint charts/frontend
+helm lint charts/backend
+helm lint charts/chat
+
+helm template frontend charts/frontend -n devsync -f environments/dev/frontend.yaml
+helm template backend charts/backend -n devsync -f environments/dev/backend.yaml
+helm template chat charts/chat -n devsync -f environments/dev/chat.yaml
 ```
 
-Review the rendered manifests before installing Argo CD or syncing the Application.
+Inspect the rendered manifests and verify the image tags and Secret/ConfigMap references before syncing.
 
-## Deployment sequence
+## Bootstrap sequence
 
-1. Validate the Helm chart.
-2. Configure CI workflows to publish images to ECR and update the matching image tags in this repository.
-3. Install Argo CD into the existing EKS cluster.
-4. Apply `argocd/applications/devsync.yaml` after all required image tags are available.
-5. Add Argo Rollouts for canary and blue-green releases after the baseline GitOps deployment is healthy.
+1. Validate all three Helm charts and rendered manifests.
+2. Replace image tag placeholders with published ECR tags.
+3. Confirm the existing namespace, Secrets, RDS CA ConfigMap, and shared data services.
+4. Install Argo CD into the existing EKS cluster.
+5. Apply `argocd/root/devsync-root.yaml`.
+6. Verify each child Application and workload before enabling a production environment.
 
-Argo CD installation and Kubernetes changes are separate operational steps; committing files here does not install software or modify the cluster.
+Applying these files to Git does not install Argo CD or change the running cluster. The initial environment is `dev`; production values and promotion policy should be introduced only after the baseline deployment is verified.
