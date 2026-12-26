@@ -7,15 +7,12 @@ metadata:
     argocd.argoproj.io/sync-wave: "-4"
 spec:
   project: default
-  sources:
-    - repoURL: https://github.com/NegiRishab/devsync_ci_cd.git
-      targetRevision: main
-      path: charts/platform
-      helm:
-        releaseName: devsync-platform
-    - repoURL: https://github.com/NegiRishab/devsync_ci_cd.git
-      targetRevision: main
-      ref: values
+  source:
+    repoURL: https://github.com/NegiRishab/devsync_ci_cd.git
+    targetRevision: main
+    path: charts/platform
+    helm:
+      releaseName: devsync-platform
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
