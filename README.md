@@ -8,7 +8,7 @@ GitOps configuration for deploying DevSync to the existing Amazon EKS cluster.
 - `devsync_ci_cd`: Helm charts, environment configuration, shared ingress, and Argo CD Applications.
 - `DevSyncFrontend`, `TempSyncBackend1`, `ChatService`: application source, Dockerfiles, and CI pipelines.
 
-This repository deploys MongoDB and Redis inside the existing EKS cluster. It does not create RDS, the EKS cluster, the AWS Load Balancer Controller, or application Secrets.
+This repository manages Kubernetes resources through Helm and Argo CD, including the DevSync namespace, gp3 StorageClass, application workloads, Redis, MongoDB, ingress, and Cluster Autoscaler. It does not create RDS, the EKS cluster, the EBS CSI Driver, or the AWS Load Balancer Controller. Local bootstrap scripts apply the application Secret and RDS CA ConfigMap without storing their contents in Git.
 
 ## Layout
 
@@ -20,11 +20,16 @@ This repository deploys MongoDB and Redis inside the existing EKS cluster. It do
 ├── charts/
 │   ├── frontend/
 │   ├── backend/
-│   └── chat/
+│   ├── chat/
+│   ├── redis/
+│   ├── mongodb/
+│   └── platform/
 ├── environments/
 │   └── dev/
-└── platform/
-    └── ingress/
+├── platform/
+│   └── ingress/
+└── scripts/
+    └── bootstrap-k8s-resources.sh
 ```
 
 ## Workload design
@@ -73,7 +78,9 @@ Before syncing the Applications, confirm that:
 - Secret `devsync-secrets` exists in `devsync` and contains required keys `DB_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `PUBLIC_FRONTEND_URL`, `MONGO_URI`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ELASTIC_EMAIL_API_KEY`, and `ELASTIC_EMAIL_FROM`.
 - If an integration is not configured, create its required Secret key with an empty value, as represented in the local `.env.example`; do not omit the key.
 - ConfigMap `rds-ca-bundle` exists and contains key `global-bundle.pem`.
+- The EBS CSI Driver add-on is installed by Terraform.
 - AWS Load Balancer Controller is installed and its IngressClass is `alb`.
+- Cluster Autoscaler is installed in `kube-system` and uses the existing EKS Pod Identity association.
 - Redis and MongoDB Helm Applications have synchronized successfully and their StatefulSets are healthy.
 
 No credentials are stored in this repository. Do not copy local development defaults such as `devsync` passwords or `local-dev-only-change-me` into the EKS Secret.
@@ -95,7 +102,9 @@ The CI workflows currently publish images. Updating this GitOps repository from 
 
 ## Argo CD structure
 
-The root Application at `argocd/root/devsync-root.yaml` discovers child Applications under `argocd/applications`. Each workload is a separate Argo CD Application and Helm release. Multi-source Applications load environment values from `environments/dev`. Redis and MongoDB use sync wave `-2`, before application workloads; the frontend is wave `0`, backend wave `1`, chat wave `2`, and ingress wave `3`.
+The root Application at `argocd/root/devsync-root.yaml` discovers child Applications under `argocd/applications`. Each workload is a separate Argo CD Application and Helm release. Multi-source Applications load environment values from `environments/dev`. The platform prerequisites use wave `-4`, Cluster Autoscaler uses wave `-3`, Redis and MongoDB use wave `-2`, the frontend is wave `0`, backend wave `1`, chat wave `2`, and ingress wave `3`.
+
+The sync-wave annotations order creation of child Application resources. They do not guarantee that one application's workloads are healthy before another starts; wait for the platform Application to become Healthy before running the bootstrap script and syncing data workloads.
 
 The sync-wave annotations order creation of child Application resources. They do not guarantee that one application's workloads are healthy before another starts; verify each Application's health in Argo CD.
 
@@ -109,25 +118,35 @@ helm lint charts/backend
 helm lint charts/chat
 helm lint charts/redis
 helm lint charts/mongodb
+helm lint charts/platform
 
 helm template frontend charts/frontend -n devsync -f environments/dev/frontend.yaml
 helm template backend charts/backend -n devsync -f environments/dev/backend.yaml
 helm template chat charts/chat -n devsync -f environments/dev/chat.yaml
 helm template redis charts/redis -n devsync -f environments/dev/redis.yaml
 helm template mongodb charts/mongodb -n devsync -f environments/dev/mongodb.yaml
+helm template devsync-platform charts/platform -n argocd
+
+helm repo add autoscaler https://kubernetes.github.io/autoscaler
+helm repo update
+helm pull autoscaler/cluster-autoscaler --version 9.60.1 --untar --untardir /tmp
+helm lint /tmp/cluster-autoscaler/cluster-autoscaler -f environments/dev/cluster-autoscaler.yaml
 ```
 
 Inspect the rendered manifests and verify the image tags and Secret/ConfigMap references before syncing.
 
 ## Bootstrap sequence
 
-1. Validate all five Helm charts and rendered manifests.
-2. Replace image tag placeholders with published ECR tags.
-3. Confirm the existing namespace, Secrets, RDS CA ConfigMap, and shared data services.
-4. Install Argo CD into the existing EKS cluster.
-5. Apply `argocd/root/devsync-root.yaml`.
-6. Verify Redis and MongoDB first, including the MongoDB replica-set status.
-7. Verify each application workload before enabling a production environment.
+1. Confirm Terraform has provisioned the EKS cluster, EBS CSI Driver, Pod Identity association, and worker-node Auto Scaling Group tags.
+2. Install Argo CD and connect the GitOps repository.
+3. Apply `argocd/root/devsync-root.yaml`.
+4. Wait until the `devsync-platform` Application is Healthy; it creates Namespace `devsync` and StorageClass `gp3`.
+5. From the repository root, run `bash scripts/bootstrap-k8s-resources.sh /path/to/global-bundle.pem`. The script reads the local, untracked `.env`, validates required keys, and applies `devsync-secrets` plus `rds-ca-bundle`. It does not print Secret values.
+6. Before running the script, update `DB_URL`, `REDIS_URL`, and `MONGO_URI` in `.env` for the EKS environment; do not reuse Docker Compose hostnames or local database credentials.
+7. Verify Cluster Autoscaler in `kube-system`, then verify Redis and MongoDB, including the MongoDB replica-set status.
+8. Replace the application image `bootstrap` placeholders with published immutable ECR tags or digests, then verify each application workload.
+
+The `.env` file and PEM certificate are excluded by `.gitignore`; never commit them. Do not create a ConfigMap from the entire `.env` file because it contains credentials. The RDS CA ConfigMap is created from the separate PEM bundle.
 
 Applying these files to Git does not install Argo CD or change the running cluster. The initial environment is `dev`; production values and promotion policy should be introduced only after the baseline deployment is verified.
 
