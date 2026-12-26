@@ -32,7 +32,7 @@ required_keys=(
 )
 
 for key in "${required_keys[@]}"; do
-  if ! grep -q "^\${key}=" "$ENV_FILE"; then
+  if ! grep -q "^${key}=" "$ENV_FILE"; then
     echo "ERROR: Required key '$key' is missing from $ENV_FILE" >&2
     exit 1
   fi
@@ -63,7 +63,7 @@ umask 077
 filtered_env="$(mktemp)"
 trap 'rm -f "$filtered_env"' EXIT
 for key in "${required_keys[@]}"; do
-  grep -m1 "^\${key}=" "$ENV_FILE" >> "$filtered_env"
+  grep -m1 "^${key}=" "$ENV_FILE" >> "$filtered_env"
 done
 
 echo "Applying Secret '$NAMESPACE/devsync-secrets' from required .env keys..."
