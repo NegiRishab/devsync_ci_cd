@@ -21,6 +21,19 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: devsync
+  ignoreDifferences:
+    - group: ""
+      kind: Service
+      name: frontend
+      namespace: devsync
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
+    - group: ""
+      kind: Service
+      name: frontend-preview
+      namespace: devsync
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
   syncPolicy:
     automated:
       prune: true
@@ -28,3 +41,4 @@ spec:
     syncOptions:
       - CreateNamespace=false
       - PruneLast=true
+      - RespectIgnoreDifferences=true
