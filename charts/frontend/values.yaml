@@ -3,7 +3,7 @@ replicaCount: 2
 
 image:
   repository: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com/devsync-frontend
-  tag: bootstrap
+  tag: sha-9fe0bbcb691c2f5d78207601e4d638ee7a50d6c7-51907336320-1
   digest: ""
   pullPolicy: IfNotPresent
   # VITE_API_URL and VITE_CHAT_URL are baked into the static assets at image

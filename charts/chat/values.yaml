@@ -3,7 +3,7 @@ replicaCount: 2
 
 image:
   repository: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com/devsync-chat
-  tag: bootstrap
+  tag: sha-d7c7ef6bac2e7b6931c6ed2d80aec46e1e534944-51907888201-1
   digest: ""
   pullPolicy: IfNotPresent
 

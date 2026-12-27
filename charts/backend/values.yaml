@@ -3,7 +3,7 @@ replicaCount: 2
 
 image:
   repository: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com/devsync-backend
-  tag: bootstrap
+  tag: sha-6c5712c20acd5d4c4ebc1b2bffe6fde88a665487-51907827525-1
   digest: ""
   pullPolicy: IfNotPresent
 
@@ -11,7 +11,7 @@ migration:
   enabled: true
   image:
     repository: 307305050219.dkr.ecr.ap-southeast-2.amazonaws.com/devsync-migration
-    tag: bootstrap
+    tag: sha-6c5712c20acd5d4c4ebc1b2bffe6fde88a665487-51907827525-1
     digest: ""
     pullPolicy: IfNotPresent
   backoffLimit: 2

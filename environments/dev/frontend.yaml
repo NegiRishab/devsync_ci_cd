@@ -1,7 +1,7 @@
 replicaCount: 2
 
 image:
-  tag: sha-9fe0bbcb691c2f5d78207601e4d638ee7a50d6c7-51907336320-1
+  tag: sha-906c30add43e1a99086b6696cf390e6b8d810cec-52054598114-1
   digest: ""
 
 autoscaling:

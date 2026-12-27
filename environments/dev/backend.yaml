@@ -1,13 +1,13 @@
 replicaCount: 2
 
 image:
-  tag: sha-6c5712c20acd5d4c4ebc1b2bffe6fde88a665487-51907827525-1
+  tag: sha-7f8afda4c1d4902228745da8dd2f59c0d4fac70a-52054677137-1
   digest: ""
 
 migration:
   enabled: true
   image:
-    tag: sha-6c5712c20acd5d4c4ebc1b2bffe6fde88a665487-51907827525-1
+    tag: sha-7f8afda4c1d4902228745da8dd2f59c0d4fac70a-52054677137-1
     digest: ""
 
 autoscaling:
