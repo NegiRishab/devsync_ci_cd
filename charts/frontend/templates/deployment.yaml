@@ -63,7 +63,22 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
   strategy:
-    blueGreen:
-      activeService: {{ include "devsync-frontend.fullname" . }}
-      previewService: {{ printf "%s-preview" (include "devsync-frontend.fullname" .) }}
-      autoPromotionEnabled: false
+    canary:
+      stableService: {{ printf "%s-stable" (include "devsync-frontend.fullname" .) }}
+      canaryService: {{ printf "%s-canary" (include "devsync-frontend.fullname" .) }}
+      trafficRouting:
+        alb:
+          ingress: devsync-public
+          rootService: {{ include "devsync-frontend.fullname" . }}
+          servicePort: {{ .Values.service.port }}
+      steps:
+        - setWeight: 10
+        - pause:
+            duration: 2m
+        - setWeight: 30
+        - pause:
+            duration: 2m
+        - setWeight: 60
+        - pause:
+            duration: 2m
+        - setWeight: 100
