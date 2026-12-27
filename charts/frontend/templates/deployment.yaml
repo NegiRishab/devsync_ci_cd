@@ -1,5 +1,5 @@
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: {{ include "devsync-frontend.fullname" . }}
   labels:
@@ -62,3 +62,8 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+  strategy:
+    blueGreen:
+      activeService: {{ include "devsync-frontend.fullname" . }}
+      previewService: {{ printf "%s-preview" (include "devsync-frontend.fullname" .) }}
+      autoPromotionEnabled: false
