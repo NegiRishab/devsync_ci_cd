@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   tag: sha-906c30add43e1a99086b6696cf390e6b8d810cec-52054598114-1
-  digest: "sha256:f10d1afff394c93966185c3e91e61c47bf5e95dba9c0efce33c4311d342ab8cc"
+  digest: "sha256:2c3e85e30d758ee041385825e436453423b7f526d73b57ccf71e33ee5cdac014"
 
 autoscaling:
   enabled: true
