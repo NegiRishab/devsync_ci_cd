@@ -24,16 +24,23 @@ spec:
   ignoreDifferences:
     - group: ""
       kind: Service
-      name: frontend
+      name: frontend-stable
       namespace: devsync
       jsonPointers:
         - /spec/selector/rollouts-pod-template-hash
     - group: ""
       kind: Service
-      name: frontend-preview
+      name: frontend-canary
       namespace: devsync
       jsonPointers:
         - /spec/selector/rollouts-pod-template-hash
+    - group: networking.k8s.io
+      kind: Ingress
+      name: devsync-public
+      namespace: devsync
+      jsonPointers:
+        - /metadata/annotations/alb.ingress.kubernetes.io~1actions.frontend
+        - /metadata/annotations/rollouts.argoproj.io~1managed-alb-actions
   syncPolicy:
     automated:
       prune: true
